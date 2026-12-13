@@ -23,7 +23,7 @@ def green(im):
     r,g,b=border_mean(im); return g>r+20 and g>b+20
 def packshot(im,cls):
     a=np.asarray(im.getchannel('A'),dtype=np.float32)/255
-    bb=Image.fromarray(((a>0.08)*255).astype(np.uint8)).getbbox()
+    bb=Image.fromarray(((a>0.01)*255).astype(np.uint8)).getbbox()
     pad=40; x0,y0=max(0,bb[0]-pad),max(0,bb[1]-pad); x1,y1=min(im.size[0],bb[2]+pad),min(im.size[1],bb[3]+pad)
     rgb=np.asarray(im.convert('RGB'),dtype=np.float32)[y0:y1,x0:x1]/255; a=a[y0:y1,x0:x1].copy()
     if ((a>0.02)&(a<0.98)).mean()<0.002:          # hard 1-bit mask: feather the contour
@@ -37,12 +37,12 @@ def packshot(im,cls):
     col=np.clip(np.where(ar[...,None]>1e-3,pm/np.maximum(ar[...,None],1e-3),1),0,1)
     sw,sh_=round(ow*s),round(oh*s)
     ox=(W-sw)//2-round((bb[0]-x0)*s)
-    oy=(H-sy-sh_-round((bb[1]-y0)*s)) if top else (H-sh_)//2-round((bb[1]-y0)*s)
+    oy=(-round((bb[1]-y0)*s)) if top else (H-sh_)//2-round((bb[1]-y0)*s)
     full=np.zeros((H,W),np.float32); colf=np.ones((H,W,3),np.float32)
     cx0,cy0=max(0,ox),max(0,oy); cx1,cy1=min(W,ox+nw),min(H,oy+nh)
     full[cy0:cy1,cx0:cx1]=ar[cy0-oy:cy1-oy,cx0-ox:cx1-ox]; colf[cy0:cy1,cx0:cx1]=col[cy0-oy:cy1-oy,cx0-ox:cx1-ox]
     can=np.ones((H,W,3),np.float32)
-    if not top:                                   # soft contact shadow under the piece
+    if False:                                     # no synthetic shadow: Lamoda measures every non-white pixel
         sh=cv2.GaussianBlur(full,(0,0),max(6,0.012*sh_)); M=np.float32([[1,0,0],[0,1,max(4,0.01*sh_)]])
         sh=cv2.warpAffine(sh,M,(W,H)); can*=1-0.16*sh[...,None]
     can=can*(1-full[...,None])+colf*full[...,None]
@@ -61,7 +61,8 @@ for d in sorted(glob.glob(f'{src}/*')):
         im=load(f)
         if is_cut(im): cuts.append(im)
         elif green(im): skipped+=1
-        else: life.append(im)
+        elif int(m.group(2))>=10: life.append(im)   # on-model shots only; dimension/text shots are skipped
+        else: skipped+=1
     out=[]
     for im in cuts:
         cls='small'

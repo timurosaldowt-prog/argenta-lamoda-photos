@@ -13,25 +13,31 @@ def border_white(im):
     bg=bgcol(im); px=bpx(im)
     return min(bg)>=220 and max(max(abs(c[i]-bg[i]) for i in range(3)) for c in px)<=14
 import numpy as np,cv2
+def to_white(im):
+    # scale each channel so the studio background becomes pure white
+    bg=bgcol(im); a=np.asarray(im,dtype=np.float32)
+    a=np.clip(a*np.array([255.0/max(c,1) for c in bg],dtype=np.float32),0,255)
+    return Image.fromarray(a.astype(np.uint8))
 def bbox(im):
-    a=np.asarray(im,dtype=np.int16); bg=np.array(bgcol(im),dtype=np.int16)
-    m=(np.abs(a-bg).max(axis=2)>28).astype(np.uint8)
+    # bbox of everything Lamoda would see as non-white (incl. soft shadows), ignoring dust specks
+    a=np.asarray(im.convert('L'))
+    m=(a<248).astype(np.uint8)
     m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((9,9),np.uint8))
     n,lab,st,_=cv2.connectedComponentsWithStats(m,8)
     keep=[i for i in range(1,n) if st[i,4]>=0.0004*m.size]
     if not keep: return (0,0)+im.size
     x0=min(st[i,0] for i in keep); y0=min(st[i,1] for i in keep)
     x1=max(st[i,0]+st[i,2] for i in keep); y1=max(st[i,1]+st[i,3] for i in keep)
-    pad=6; w,h=im.size
-    return (max(0,x0-pad),max(0,y0-pad),min(w,x1+pad),min(h,y1+pad))
+    return (x0,y0,x1,y1)
 def pack(im,cls):
-    bb=bbox(im); obj=im.crop(bb); ow,oh=obj.size; sx,sy=MARG[cls]
+    im=to_white(im); bb=bbox(im); obj=im.crop(bb); ow,oh=obj.size; sx,sy=MARG[cls]
     top=bb[1]<=0.01*im.size[1]
     s=min((W-2*sx)/ow,((H-sy) if top else (H-2*sy))/oh)
     k=1 if s<=1.15 else 0.5   # low-res source: use Lamoda's 762x1100 instead of upscaling
     cw,ch,sx2,sy2=round(W*k),round(H*k),sx*k,sy*k; s*=k
     nw,nh=round(ow*s),round(oh*s); obj=obj.resize((nw,nh),Image.LANCZOS)
-    c=Image.new('RGB',(cw,ch),bgcol(im)); y=round(ch-sy2-nh) if top else (ch-nh)//2
+    c=Image.new('RGB',(cw,ch),(255,255,255)); y=0 if top else (ch-nh)//2
+    obj=Image.fromarray(np.where(np.asarray(obj.convert('L'))[...,None]>=252,255,np.asarray(obj)).astype(np.uint8))
     c.paste(obj,((cw-nw)//2,y)); return c,round(s,2)
 rep={}
 for d in sorted(glob.glob(f'{src}/*')):
