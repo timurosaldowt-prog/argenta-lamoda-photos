@@ -1,8 +1,3 @@
-"""Fit white-background jewelry photos to Lamoda rulers (762x1100 for low-res sources), crop lifestyle shots to 3:4.
-
-Usage: python process_white_bg.py src_dir out_dir categories.json [skip_regex]
-Example skip_regex: RCONF (packaging shots).
-"""
 # Fit white-background packshots to Lamoda jewelry rulers; lifestyle -> 3:4 crop. Skips packaging shots.
 import json,glob,os,sys,re
 from PIL import Image,ImageOps,ImageChops,ImageCms
@@ -46,8 +41,7 @@ for d in sorted(glob.glob(f'{src}/*')):
         im=Image.open(f).convert('RGB')
         if border_white(im):
             cls='large' if ct in ('Колье','Браслет','Цепочка') else 'small'
-            if ct in ('Серьги','Серьга'):
-                bb=bbox(im); cls='large' if (bb[3]-bb[1])>1.6*(bb[2]-bb[0]) else 'small'
+            if ct in ('Серьги','Серьга'): cls='large'   # Lamoda checks all earrings against the large rulers
             c,s=pack(im,cls); out.insert(len(ups),c); ups.append(round(s,2))
         else:
             k=1 if min(im.size)>=W*0.9 else 0.5

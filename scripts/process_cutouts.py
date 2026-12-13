@@ -66,8 +66,8 @@ for d in sorted(glob.glob(f'{src}/*')):
     for im in cuts:
         cls='small'
         if cat in ('Колье','Браслет','Цепочка'): cls='large'
-        elif cat=='Серьги':
-            bb=im.getchannel('A').getbbox(); cls='large' if (bb[3]-bb[1])>1.6*(bb[2]-bb[0]) else 'small'
+        elif cat.startswith('Серьг'):
+            cls='large'   # Lamoda checks all earrings against the large rulers
         out.append(packshot(im,cls))
     out+= [lifestyle(im) for im in life]
     od=f'{dst}/{sku}'; os.makedirs(od,exist_ok=True)
